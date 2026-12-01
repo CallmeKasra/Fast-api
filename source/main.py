@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Body, HTTPException, status, Path
 from uuid import uuid4
 from fastapi.responses import JSONResponse
-
+from Schemas import PersonResponseSchema
 
 
 
@@ -13,7 +13,7 @@ app = FastAPI()
 
 costs = dict()
 
-@app.post("/costs")
+@app.post("/costs", response_model=PersonResponseSchema)
 def create_cost(description: str = Body(embed=True, min_length=1, max_length=100), amount: float = Body(embed=True, ge=0.0)):
     cost_id = str(uuid4())
     costs[cost_id] = {'description': description, 'amount': amount}
