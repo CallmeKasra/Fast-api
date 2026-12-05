@@ -1,9 +1,7 @@
 from fastapi import FastAPI, Body, HTTPException, status, Path
 from uuid import uuid4
 from fastapi.responses import JSONResponse
-from Schemas import PersonResponseSchema
-
-
+from Schemas import CostCreateSchema, CostResponseSchema, CostUpdateSchema
 
 
 
@@ -11,40 +9,41 @@ from Schemas import PersonResponseSchema
 app = FastAPI()
 
 
-costs = dict()
+costs = {}
 
-@app.post("/costs", response_model=PersonResponseSchema)
-def create_cost(description: str = Body(embed=True, min_length=1, max_length=100), amount: float = Body(embed=True, ge=0.0)):
+@app.post("/costs", status_code=status.HTTP_201_CREATED, response_model=CostResponseSchema)
+def create_cost(cost : CostCreateSchema):
     cost_id = str(uuid4())
-    costs[cost_id] = {'description': description, 'amount': amount}
-    return JSONResponse(status_code=status.HTTP_201_CREATED, content={"id": cost_id, "description": description, "amount": amount})
+    costs[cost_id] = cost
+    cost_data = cost.model_dump()
+    return {**cost_data, 'cost_id': cost_id}
 
 
-@app.get("/costs")
-def get_costs():
-    return JSONResponse(status_code=status.HTTP_200_OK, content=costs)
-
-
-
-@app.get("/costs/{cost_id}")
-def retriever(cost_id : str = Path(min_length=1)):
-    if cost_id in costs:
-        return JSONResponse(status_code=status.HTTP_200_OK, content={'cost_id': cost_id, 'result': costs[cost_id]})
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='the input id is not found')
-
-
-@app.put("/costs/{cost_id}")
-def editor(cost_id: str = Path(min_length=1), new_cost: float = Body(gt=0, embed=True)):
-    if cost_id in costs:
-        costs[cost_id]['amount'] = new_cost
-        return JSONResponse(status_code=status.HTTP_200_OK, content=costs[cost_id])
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='the input id not found')
+@app.get("/costs", status_code=status.HTTP_200_OK, response_model=list[CostResponseSchema])
+def get_costs(): 
+    return [{**cost.model_dump(), "cost_id": cost_id} for cost_id, cost in costs.items()]
 
 
 
-@app.delete('/costs/{cost_id}')
-def deletor(cost_id: str = Path(min_length=1)):
-    if cost_id in costs:
-        del costs[cost_id]
-        return JSONResponse(status_code=status.HTTP_204_NO_CONTENT, content={'result': 'the cost was deleted successfullu'})
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Item not found in costs')
+@app.get("/costs/{cost_id}", response_model=CostResponseSchema, status_code=status.HTTP_200_OK)
+def retriever(cost_id: str):
+    if cost_id not in costs:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Cost not found')
+    return {**costs[cost_id].model_dump(), 'cost_id': cost_id}
+
+
+@app.put("/costs/{cost_id}", response_model=CostResponseSchema)
+def editor(cost: CostUpdateSchema, cost_id: str):
+    if cost_id not in costs:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='cost id not found')
+    costs[cost_id] = cost
+    return {**costs[cost_id].model_dump(), 'cost_id': cost_id}
+    
+
+
+
+@app.delete('/costs/{cost_id}', status_code=status.HTTP_204_NO_CONTENT)
+def delete_cost(cost_id: str):
+    if cost_id not in costs:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='cost id not found')
+    del costs[cost_id]
